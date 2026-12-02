@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web Hosting — CS 1066 Class Notes 20</title>
+<!--
+  CS 1066 · Class Notes 20 (2026-11-30) as web slides: web hosting.
+  Source: classnotes/cn20.ipynb and m18/ai_transcripts/web*.md.
+  Speaker notes appear as HTML comments ("SPEAKER:") inside their slides;
+  press P to open them in a presenter window.
+  Fonts, colors, footers, and controls match cn19_slides.html; graphics are
+  DevTools-style network waterfalls.
+
+  Navigation: ← → / Space / PageUp PageDown / Home End / mouse wheel / swipe.
+  URL hash (#12) jumps to a slide. Press E to toggle inline text editing;
+  edits autosave in this browser; Ctrl/Cmd+S downloads an edited copy.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&amp;family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME TOKENS — change these to restyle the whole deck
+   =========================================== */
+:root {
+    --stage-bg: #0b0b0a;      /* letterbox color around the stage */
+    --slide-bg: #151412;      /* warm near-black canvas */
+    --panel: #1d1b18;         /* cards */
+    --panel-line: #2e2b26;
+    --ink: #f3eee2;           /* primary text */
+    --dim: #8d877a;           /* secondary text */
+    --faint: rgba(243, 238, 226, .14);
+    --sig: #ff6a1a;           /* signal orange accent */
+    --sig-soft: rgba(255, 106, 26, .16);
+    --tape: #efe4c8;          /* cream: divider paper, highlights */
+    --tape-edge: #d9cba6;
+    --tape-ink: #151412;
+
+    --font-display: 'Bricolage Grotesque', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+
+    --pad-x: 120px;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE — viewport-base.css (full contents)
+   =========================================== */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide {
+        position: relative; display: block !important; visibility: visible !important;
+        opacity: 1 !important; pointer-events: auto !important;
+        width: 1920px; height: 1080px; break-after: page; page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .deck-controls { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* ===========================================
+   BASE SLIDE LOOK — warm grain + vignette
+   =========================================== */
+.slide { color: var(--ink); font-family: var(--font-display); }
+.slide::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background:
+        radial-gradient(ellipse at 25% 35%, rgba(255,106,26,.07), transparent 60%),
+        radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.5));
+}
+.slide > * { position: relative; z-index: 1; }
+
+/* ===========================================
+   ENTRANCE ANIMATION — add class "r", set --d for delay
+   =========================================== */
+.r {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity .8s var(--ease) var(--d, 0s), transform .8s var(--ease) var(--d, 0s);
+}
+.visible .r { opacity: 1; transform: none; }
+
+/* ===========================================
+   TYPOGRAPHY
+   =========================================== */
+.kicker {
+    position: absolute; left: var(--pad-x); top: 96px;
+    font: 500 24px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+}
+.kicker b { color: var(--sig); font-weight: 500; margin-right: 10px; }
+.h-mega { font: 800 250px/.86 var(--font-display); letter-spacing: -.05em; }
+.h-xl   { font: 800 176px/.9 var(--font-display); letter-spacing: -.045em; }
+.h-l    { font: 800 120px/.95 var(--font-display); letter-spacing: -.04em; }
+.h-m    { font: 700 84px/1.0 var(--font-display); letter-spacing: -.03em; }
+.h-s    { font: 700 52px/1.1 var(--font-display); letter-spacing: -.02em; }
+.lede   { font: 400 42px/1.35 var(--font-display); color: var(--ink); }
+.body   { font: 400 36px/1.4 var(--font-display); color: var(--ink); }
+.dim    { color: var(--dim); }
+.sig    { color: var(--sig); }
+.mono   { font-family: var(--font-mono); }
+code, .code-inline {
+    font: 500 .86em var(--font-mono); color: var(--tape);
+    background: rgba(239,228,200,.08); padding: .05em .3em; border-radius: 4px;
+}
+
+/* Standard content frame: title area + content area */
+.frame { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 170px; bottom: 150px; display: flex; flex-direction: column; }
+.frame .title { margin-bottom: 56px; }
+.center-v { justify-content: center; }
+
+/* ===========================================
+   FOOTER — deck label + slide number punched in binary
+   =========================================== */
+.foot {
+    position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 54px;
+    display: flex; justify-content: space-between; align-items: center;
+    font: 500 20px var(--font-mono); letter-spacing: .1em; color: var(--dim);
+}
+.foot .bits { display: flex; gap: 7px; align-items: center; }
+.foot .bits i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #4a463e; }
+.foot .bits i.on { background: var(--sig); border-color: var(--sig); }
+.foot .bits span { margin-left: 14px; }
+
+/* ===========================================
+   NETWORK WATERFALL — like the browser DevTools Network tab
+   Built by JS from data-reqs. Each request bar has four segments:
+   dns lookup · connect · waiting on the server (orange) · download.
+   .row.lit highlights a request worth talking about.
+   =========================================== */
+.wf {
+    position: absolute; left: 0; right: 0; padding: 20px var(--pad-x) 16px;
+    background: #0d0c0b; border-top: 1px solid var(--panel-line); border-bottom: 1px solid var(--panel-line);
+    box-shadow: 0 30px 60px rgba(0,0,0,.5); font-family: var(--font-mono);
+    opacity: 0; transform: translateY(40px);
+    transition: opacity .8s var(--ease) var(--d, .2s), transform .8s var(--ease) var(--d, .2s);
+}
+.visible .wf { opacity: 1; transform: none; }
+.wf .hd, .wf .row { display: grid; grid-template-columns: 600px 96px 160px 1fr; column-gap: 28px; align-items: center; }
+.wf .hd {
+    font: 500 18px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+    padding-bottom: 12px; border-bottom: 1px solid var(--panel-line);
+}
+.wf .lg { display: flex; gap: 26px; justify-content: flex-end; }
+.wf .lg span::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 9px; vertical-align: -1px; background: var(--c); }
+.wf .row { height: 40px; font: 400 22px var(--font-mono); color: #d9d2c3; border-bottom: 1px solid rgba(46,43,38,.7); }
+.wf .row:last-child { border-bottom: 0; }
+.wf .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf .nm b { font-weight: 500; color: var(--dim); margin-right: 12px; }
+.wf .st, .wf .ty { color: var(--dim); }
+.wf .row.lit { background: var(--sig-soft); }
+.wf .row.lit .nm, .wf .row.lit .nm b, .wf .row.lit .st { color: var(--sig); }
+.wf .track {
+    position: relative; height: 100%;
+    background: repeating-linear-gradient(90deg, rgba(243,238,226,.08) 0 1px, transparent 1px 25%);
+}
+.wf .bar {
+    position: absolute; top: 12px; height: 16px; display: flex;
+    transform: scaleX(0); transform-origin: left;
+    transition: transform .9s var(--ease) var(--bd, 0s);
+}
+.visible .wf .bar { transform: scaleX(1); }
+.bar i { display: block; height: 100%; }
+.bar i.dns { background: #5c574d; }
+.bar i.con { background: var(--tape-edge); opacity: .55; }
+.bar i.wait { background: var(--sig); }
+.bar i.dl { background: var(--tape); }
+
+/* Vertical waterfall strip for divider slides: dark DevTools panel on cream */
+.vwf {
+    position: absolute; top: -40px; bottom: -40px; right: 160px; width: 380px;
+    background: var(--slide-bg); overflow: hidden; padding: 80px 0 0;
+    transform: translateY(-110%); transition: transform 1.3s var(--ease) .15s;
+}
+.visible .vwf { transform: translateY(0); }
+.vwf .vh {
+    font: 500 16px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim);
+    padding: 0 22px 12px; border-bottom: 1px solid var(--panel-line);
+}
+.vwf .vh b { color: var(--sig); font-weight: 500; margin-right: 8px; }
+.vwf .vr { padding: 9px 22px 10px; border-bottom: 1px solid rgba(46,43,38,.7); }
+.vwf .vr .ln { font: 400 17px/1.3 var(--font-mono); color: var(--tape); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vwf .vr .ln b { font-weight: 500; color: var(--dim); margin-right: 10px; }
+.vwf .vr.lit { background: rgba(255,106,26,.1); }
+.vwf .vr.lit .ln, .vwf .vr.lit .ln b { color: var(--sig); }
+.vwf .vr .track { position: relative; height: 8px; margin-top: 6px; }
+.vwf .vr .bar {
+    position: absolute; top: 0; height: 8px; display: flex;
+    transform: scaleX(0); transform-origin: left;
+    transition: transform .7s var(--ease) var(--bd, 0s);
+}
+.visible .vwf .bar { transform: scaleX(1); }
+
+/* ===========================================
+   DIVIDER SLIDES — inverted: cream paper, dark ink
+   =========================================== */
+.slide.divider { background: var(--tape); color: var(--tape-ink); }
+.slide.divider::after { background: radial-gradient(ellipse at 30% 50%, transparent 40%, rgba(120,90,40,.18)); }
+.divider .kicker { color: #7a6f58; }
+.divider .num {
+    position: absolute; left: 100px; top: 120px;
+    font: 800 440px/.8 var(--font-display); letter-spacing: -.06em;
+    color: transparent; -webkit-text-stroke: 4px var(--sig);
+}
+.divider .dtitle { position: absolute; left: var(--pad-x); bottom: 170px; width: 1200px; }
+.divider .dsub { margin-top: 28px; font: 400 40px/1.3 var(--font-display); color: #4d4636; }
+.divider .foot { color: #7a6f58; right: 600px; }
+.divider .foot .bits i { border-color: #b3a684; }
+
+/* ===========================================
+   CARDS, FLOWS, CHIPS
+   =========================================== */
+.card { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; padding: 44px; }
+.card h3 { font: 700 48px/1.05 var(--font-display); letter-spacing: -.02em; margin-bottom: 18px; }
+.card p { font: 400 32px/1.4 var(--font-display); color: var(--ink); }
+.card .tag { font: 500 20px var(--font-mono); letter-spacing: .12em; color: var(--sig); text-transform: uppercase; margin-bottom: 22px; display: block; }
+
+.flow { display: flex; align-items: stretch; }
+.flow .node { flex: 1; }
+.flow .arrow { width: 96px; flex: none; display: flex; align-items: center; justify-content: center; font: 500 48px var(--font-mono); color: var(--sig); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+
+.chip { display: inline-block; font: 500 26px var(--font-mono); padding: 10px 20px; border: 1.5px solid var(--faint); border-radius: 999px; color: var(--ink); margin: 0 12px 14px 0; }
+.chip.on { border-color: var(--sig); color: var(--sig); }
+
+/* version tracker (vmemo1 → 2 → 3) */
+.versions { position: absolute; right: var(--pad-x); top: 88px; display: flex; gap: 10px; font: 500 22px var(--font-mono); }
+.versions span { padding: 8px 18px; border: 1.5px solid var(--faint); border-radius: 999px; color: var(--dim); }
+.versions span.on { border-color: var(--sig); color: var(--slide-bg); background: var(--sig); }
+.versions span.done { color: var(--ink); }
+
+/* numbered list with big numerals */
+.nlist { list-style: none; }
+.nlist li { display: grid; grid-template-columns: 130px 1fr; align-items: baseline; padding: 30px 0; border-top: 1.5px solid var(--faint); }
+.nlist li:last-child { border-bottom: 1.5px solid var(--faint); }
+.nlist .n { font: 500 30px var(--font-mono); color: var(--sig); }
+.nlist .t { font: 500 50px/1.15 var(--font-display); letter-spacing: -.015em; }
+.nlist .t small { display: block; font: 400 30px/1.35 var(--font-display); color: var(--dim); margin-top: 10px; letter-spacing: 0; }
+
+/* ===========================================
+   CODE + TERMINAL + PROMPT BLOCKS
+   =========================================== */
+.code {
+    background: #0d0c0b; border: 1px solid var(--panel-line); border-left: 6px solid var(--sig);
+    border-radius: 8px; padding: 34px 44px; white-space: pre;
+    font: 400 27px/1.55 var(--font-mono); color: #d9d2c3;
+}
+.code .fname { display: block; font-size: 20px; letter-spacing: .1em; color: var(--dim); margin-bottom: 14px; text-transform: uppercase; }
+.code .k { color: var(--sig); }
+.code .s { color: var(--tape); }
+.code .c { color: #6f695d; font-style: italic; }
+.code .f { color: #ffb27a; }
+.code .p { color: var(--dim); }
+.prompt {
+    position: relative; border: 2px dashed rgba(255,106,26,.55); border-radius: 12px;
+    padding: 48px 56px 44px 120px; font: 400 38px/1.4 var(--font-display);
+}
+.prompt::before { content: "\201C"; position: absolute; left: 34px; top: 4px; font: 800 150px/1 var(--font-display); color: var(--sig); }
+.prompt .who { display: block; margin-top: 22px; font: 500 22px var(--font-mono); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+
+/* ===========================================
+   PRESENTATION CHROME (outside the stage)
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--sig); z-index: 1000; transition: width .4s var(--ease); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 16px; left: 16px; z-index: 10001;
+    font: 500 14px var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+    padding: 10px 14px; border-radius: 6px; border: 1.5px solid var(--sig);
+    background: #151412; color: var(--sig); cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--sig); color: #151412; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(255,106,26,.5); outline-offset: 6px; cursor: text; }
+
+/* ===========================================
+   CN20 — URL BAR (shows where a stop lives on the web)
+   =========================================== */
+.url {
+    display: inline-flex; align-items: center; gap: 16px; align-self: flex-start;
+    font: 500 28px var(--font-mono); color: var(--dim);
+    padding: 12px 26px; border: 1.5px solid var(--panel-line); border-radius: 999px;
+    background: #0d0c0b; margin-bottom: 26px;
+}
+.url::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--sig); box-shadow: 0 0 14px var(--sig); }
+.url b { color: var(--ink); font-weight: 500; }
+
+/* ===========================================
+   CN20 — TIERS: front end ⇄ app process ⇄ data, with WHERE each runs
+   .tier.none = this stop has no such piece
+   =========================================== */
+.tiers { display: grid; grid-template-columns: 1fr 72px 1fr 72px 1fr; align-items: stretch; }
+.tier {
+    background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px;
+    padding: 30px 34px; display: flex; flex-direction: column; gap: 10px; min-height: 250px;
+}
+.tier .tag { font: 500 20px var(--font-mono); letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+.tier .what { font: 700 44px/1.08 var(--font-display); letter-spacing: -.02em; }
+.tier .where { margin-top: auto; font: 500 25px/1.35 var(--font-mono); color: var(--sig); }
+.tier.none { background: transparent; border: 2px dashed #4a463e; }
+.tier.none .what { color: var(--dim); }
+.tier.none .where { color: var(--dim); }
+.tiers .link { display: flex; align-items: center; justify-content: center; font: 500 44px var(--font-mono); color: var(--sig); }
+.tiers .link.off { color: #4a463e; }
+
+/* ===========================================
+   CN20 — THE HOSTING MAP (2-D plot of where work happens × who manages it)
+   =========================================== */
+.map { position: relative; flex: 1; margin: 0 0 56px 64px; border-left: 2px solid var(--dim); border-bottom: 2px solid var(--dim); }
+.map::before, .map::after { content: ""; position: absolute; background: var(--faint); }
+.map::before { left: 50%; top: 0; bottom: 0; width: 1.5px; }
+.map::after { top: 50%; left: 0; right: 0; height: 1.5px; }
+.axis { position: absolute; font: 500 22px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.axis.x0 { left: 0; bottom: -46px; }
+.axis.x1 { right: 0; bottom: -46px; }
+.axis.y0 { left: -46px; bottom: 0; transform: rotate(-90deg); transform-origin: left bottom; translate: 22px 0; }
+.axis.y1 { left: -46px; top: 0; transform: rotate(-90deg) translateX(-100%); transform-origin: left top; }
+.axis b { color: var(--ink); font-weight: 500; }
+.pin { position: absolute; display: flex; align-items: center; gap: 16px; transform: translate(-14px, -50%); white-space: nowrap; }
+.pin i { width: 28px; height: 28px; border-radius: 50%; background: var(--sig); box-shadow: 0 0 0 8px var(--sig-soft); flex: none; }
+.pin span { font: 700 38px var(--font-display); letter-spacing: -.01em; }
+.pin small { display: block; font: 400 22px var(--font-mono); color: var(--dim); letter-spacing: 0; margin-top: 2px; }
+.pin.left { flex-direction: row-reverse; transform: translate(calc(-100% + 14px), -50%); text-align: right; }
+.band {
+    position: absolute; height: 64px; transform: translateY(-50%);
+    border: 2px solid var(--sig); background: var(--sig-soft); border-radius: 999px;
+    display: flex; align-items: center; padding: 0 30px; white-space: nowrap;
+    font: 700 36px var(--font-display);
+}
+.band small { font: 400 22px var(--font-mono); color: var(--dim); margin-left: 18px; }
+
+/* ===========================================
+   CN20 — STATEMENT SLIDES (one sentence, very large)
+   =========================================== */
+.statement { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 50%; transform: translateY(-50%); }
+.statement .h-l { max-width: 1600px; }
+.strike { position: relative; color: var(--dim); }
+.strike::after {
+    content: ""; position: absolute; left: -4px; right: -4px; top: 54%; height: 10px; background: var(--sig);
+    transform: scaleX(0); transform-origin: left; transition: transform .7s var(--ease) .9s;
+}
+.visible .strike::after { transform: scaleX(1); }
+
+/* restaurant analogy cards: big glyph above the tag */
+.glyph { font: 400 72px/1 var(--font-mono); color: var(--sig); margin-bottom: 26px; display: block; }
+/* ===========================================
+   CN20 — DEFINITION SLIDE (quoted definition + references)
+   =========================================== */
+.defn {
+    font: 500 64px/1.22 var(--font-display); letter-spacing: -.02em; max-width: 1560px;
+    padding-left: 48px; border-left: 8px solid var(--sig);
+}
+.refs { margin-top: 72px; display: flex; flex-direction: column; gap: 18px; }
+.refs p { font: 400 28px/1.4 var(--font-display); color: var(--dim); }
+.refs .lbl {
+    display: inline-block; width: 190px; font: 500 20px var(--font-mono);
+    letter-spacing: .12em; text-transform: uppercase; color: var(--sig);
+}
+.refs a { font: 400 26px var(--font-mono); color: var(--ink); text-decoration: underline; text-decoration-color: var(--sig); text-underline-offset: 6px; margin-left: 10px; }
+/* ===========================================
+   CN20 — SHAPE ROWS (slide 7) and EXAMPLE NOTES
+   =========================================== */
+.shape-lbl { font: 500 22px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sig); margin-bottom: 12px; }
+.shape-lbl i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--dim); margin-left: 14px; }
+.flow.shape { margin-bottom: 30px; }
+.flow.shape:last-child { margin-bottom: 0; }
+.flow.shape .card { padding: 22px 36px; }
+.flow.shape h3 { margin: 0 0 4px; font-size: 42px; }
+.flow.shape p { font-size: 27px; }
+.note { margin-top: 28px; max-width: 1560px; font: 400 29px/1.45 var(--font-display); color: var(--ink); padding-left: 28px; border-left: 4px solid var(--sig); }
+.note b { font: 500 20px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sig); margin-right: 16px; }
+/* ===========================================
+   CN20 — KINGS SLIDE: front end ⇄ API split, file/route lists, mini cards
+   =========================================== */
+.split { margin-bottom: 36px; display: grid; grid-template-columns: 1fr 230px 1.3fr; align-items: stretch; }
+.split .card { padding: 30px 40px; }
+.split .api { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.split .api .arrow { font: 500 64px var(--font-mono); color: var(--sig); line-height: 1; }
+.split .api .lbl { font: 500 21px var(--font-mono); color: var(--dim); }
+.files { list-style: none; margin: 4px 0 16px; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.files li { font: 500 30px var(--font-mono); color: var(--tape); }
+.files.routes li { width: calc(50% - 14px); }
+.files.routes b { display: inline-block; width: 82px; font-weight: 500; font-size: 20px; letter-spacing: .08em; color: var(--sig); }
+.split .card p { font-size: 27px; }
+.card.mini { padding: 28px 34px; }
+.card.mini h3 { font-size: 38px; margin-bottom: 10px; }
+.card.mini p { font-size: 26px; }
+.card.mini .tag { margin-bottom: 14px; }
+</style>
+</head>
+<body class="">
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage" style="transform: translate(0px, 296.094px) scale(0.477604);">
+
+<!-- =====================================================
+     01 · TITLE
+     ===================================================== -->
+<section class="slide" data-nofoot="">
+    <div class="kicker r"><b>●</b>CS 1066 · Class Notes 20</div>
+    <h1 class="h-mega" style="position:absolute;left:110px;top:170px">
+        <span class="r" style="display:inline-block;--d:.05s">Web</span><br>
+        <span class="r sig" style="display:inline-block;--d:.17s">hosting</span></h1>
+    <div class="mono dim r" style="position:absolute;right:var(--pad-x);top:120px;text-align:right;font-size:24px;line-height:1.7;--d:.4s">
+        http://<b style="color:var(--ink);font-weight:500">localhost</b>:8501<br>→ https://<b style="color:var(--sig);font-weight:500">?</b>
+    </div>
+    <div class="wf" style="top:650px" data-total="600" data-reqs="GET localhost:8501/ | 200 | document | 0,0,3,24,8; GET /static/js/index.js | 200 | script | 40,0,0,16,70; GET /static/css/index.css | 200 | stylesheet | 40,0,0,12,24; GET /_stcore/health | 200 | fetch | 140,0,0,10,4; !WS /_stcore/stream | 101 | websocket | 160,0,2,438,0"><div class="hd"><span>Name</span><span>Status</span><span>Type</span>
+        <span class="lg"><span style="--c:#5c574d">DNS</span><span style="--c:var(--tape-edge)">Connect</span><span style="--c:var(--sig)">Server working</span><span style="--c:var(--tape)">Download</span></span></div><div class="row"><span class="nm"><b>GET</b>localhost:8501/</span><span class="st">200</span><span class="ty">document</span>
+            <span class="track"><span class="bar" style="left:0%;width:5.833333333333333%;--bd:0.50s"><i class="con" style="width:8.571428571428571%"></i><i class="wait" style="width:68.57142857142857%"></i><i class="dl" style="width:22.857142857142858%"></i></span></span></div><div class="row"><span class="nm"><b>GET</b>/static/js/index.js</span><span class="st">200</span><span class="ty">script</span>
+            <span class="track"><span class="bar" style="left:6.666666666666667%;width:14.333333333333334%;--bd:0.68s"><i class="wait" style="width:18.6046511627907%"></i><i class="dl" style="width:81.3953488372093%"></i></span></span></div><div class="row"><span class="nm"><b>GET</b>/static/css/index.css</span><span class="st">200</span><span class="ty">stylesheet</span>
+            <span class="track"><span class="bar" style="left:6.666666666666667%;width:6%;--bd:0.86s"><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:66.66666666666666%"></i></span></span></div><div class="row"><span class="nm"><b>GET</b>/_stcore/health</span><span class="st">200</span><span class="ty">fetch</span>
+            <span class="track"><span class="bar" style="left:23.333333333333332%;width:2.3333333333333335%;--bd:1.04s"><i class="wait" style="width:71.42857142857143%"></i><i class="dl" style="width:28.57142857142857%"></i></span></span></div><div class="row lit"><span class="nm"><b>WS</b>/_stcore/stream</span><span class="st">101</span><span class="ty">websocket</span>
+            <span class="track"><span class="bar" style="left:26.666666666666668%;width:73.33333333333333%;--bd:1.22s"><i class="con" style="width:0.45454545454545453%"></i><i class="wait" style="width:99.54545454545455%"></i></span></span></div></div>
+</section>
+
+<!-- =====================================================
+     02 · DEFINITION — WEB HOSTING
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Everything today is about the second half of this sentence: who runs the computer that lets other people see your site, and what that computer has to do. -->
+    <div class="kicker r"><b>●</b>Definition</div>
+    <div class="frame center-v">
+        <h2 class="h-xl r" style="margin-bottom:56px">Web <span class="sig">hosting</span></h2>
+        <blockquote class="defn r" style="--d:.15s">A service that “stores a website's files, code, media, and databases on internet-connected servers so that users around the world can access the site through a web browser.”</blockquote>
+        <div class="refs r" style="--d:.35s">
+            <p><span class="lbl">Source</span>Google Cloud, “What is web hosting?” <a href="https://cloud.google.com/discover/what-is-web-hosting" target="_blank" rel="noopener">cloud.google.com/discover/what-is-web-hosting</a></p>
+            <p><span class="lbl">Learn more</span>AWS, “What is web hosting?” <a href="https://aws.amazon.com/what-is/web-hosting/" target="_blank" rel="noopener">aws.amazon.com/what-is/web-hosting</a></p>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><span>02 / 18</span></span></div></section>
+
+<!-- =====================================================
+     03 · DIVIDER — PART ONE
+     ===================================================== -->
+<section class="slide divider">
+    <div class="kicker">Part one</div>
+    <div class="num">01</div>
+    <div class="vwf" data-vreqs="200 GET /index.html|200 GET /style.css|200 GET /app.js|200 GET /react.js|200 GET /logo.svg|!200 GET /api/menu|200 GET /font.woff2|!201 POST /api/order"><div class="vh"><b>●</b>Network</div><div class="vr"><div class="ln"><b>200</b>GET /index.html</div>
+            <div class="track"><span class="bar" style="left:2%;width:23%;--bd:0.60s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:28.57142857142857%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:14.285714285714285%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /style.css</div>
+            <div class="track"><span class="bar" style="left:7.4%;width:18%;--bd:0.65s"><i class="dns" style="width:20%"></i><i class="con" style="width:30%"></i><i class="wait" style="width:40%"></i><i class="dl" style="width:10%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:7.8%;width:17%;--bd:0.70s"><i class="dns" style="width:25%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /react.js</div>
+            <div class="track"><span class="bar" style="left:14.2%;width:23%;--bd:0.75s"><i class="dns" style="width:30%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:20%"></i><i class="dl" style="width:30%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:15.6%;width:11%;--bd:0.80s"><i class="dns" style="width:16.666666666666664%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>GET /api/menu</div>
+            <div class="track"><span class="bar" style="left:21%;width:27%;--bd:0.85s"><i class="dns" style="width:9.090909090909092%"></i><i class="con" style="width:18.181818181818183%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:18.181818181818183%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /font.woff2</div>
+            <div class="track"><span class="bar" style="left:24.4%;width:26%;--bd:0.90s"><i class="dns" style="width:12.5%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:50%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr lit"><div class="ln"><b>201</b>POST /api/order</div>
+            <div class="track"><span class="bar" style="left:27.8%;width:31%;--bd:0.95s"><i class="dns" style="width:18.75%"></i><i class="con" style="width:18.75%"></i><i class="wait" style="width:37.5%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /index.html</div>
+            <div class="track"><span class="bar" style="left:27.2%;width:14%;--bd:1.00s"><i class="dns" style="width:27.27272727272727%"></i><i class="con" style="width:27.27272727272727%"></i><i class="wait" style="width:36.36363636363637%"></i><i class="dl" style="width:9.090909090909092%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /style.css</div>
+            <div class="track"><span class="bar" style="left:32.599999999999994%;width:26%;--bd:1.05s"><i class="dns" style="width:20%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:40%"></i><i class="dl" style="width:20%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:34%;width:20%;--bd:1.10s"><i class="dns" style="width:22.22222222222222%"></i><i class="con" style="width:22.22222222222222%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:22.22222222222222%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /react.js</div>
+            <div class="track"><span class="bar" style="left:39.4%;width:17%;--bd:1.15s"><i class="dns" style="width:16.666666666666664%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:43.8%;width:26%;--bd:1.20s"><i class="dns" style="width:11.11111111111111%"></i><i class="con" style="width:33.33333333333333%"></i><i class="wait" style="width:22.22222222222222%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>GET /api/menu</div>
+            <div class="track"><span class="bar" style="left:48.199999999999996%;width:30%;--bd:1.25s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:21.428571428571427%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:21.428571428571427%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /font.woff2</div>
+            <div class="track"><span class="bar" style="left:51.6%;width:12%;--bd:1.30s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:14.285714285714285%"></i><i class="wait" style="width:57.14285714285714%"></i><i class="dl" style="width:14.285714285714285%"></i></span></div></div><div class="vr lit"><div class="ln"><b>201</b>POST /api/order</div>
+            <div class="track"><span class="bar" style="left:51%;width:22%;--bd:1.35s"><i class="dns" style="width:27.27272727272727%"></i><i class="con" style="width:9.090909090909092%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:9.090909090909092%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /index.html</div>
+            <div class="track"><span class="bar" style="left:58.4%;width:14%;--bd:1.40s"><i class="dns" style="width:23.076923076923077%"></i><i class="con" style="width:23.076923076923077%"></i><i class="wait" style="width:30.76923076923077%"></i><i class="dl" style="width:23.076923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /style.css</div>
+            <div class="track"><span class="bar" style="left:60.8%;width:23%;--bd:1.45s"><i class="dns" style="width:25%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:37.5%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:64.19999999999999%;width:11%;--bd:1.50s"><i class="dns" style="width:11.11111111111111%"></i><i class="con" style="width:33.33333333333333%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:22.22222222222222%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /react.js</div>
+            <div class="track"><span class="bar" style="left:64.6%;width:25%;--bd:1.55s"><i class="dns" style="width:11.11111111111111%"></i><i class="con" style="width:11.11111111111111%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:44.44444444444444%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:70%;width:21%;--bd:1.60s"><i class="dns" style="width:25%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>GET /api/menu</div>
+            <div class="track"><span class="bar" style="left:74.39999999999999%;width:25%;--bd:1.65s"><i class="dns" style="width:9.090909090909092%"></i><i class="con" style="width:9.090909090909092%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div></div>
+    <div class="dtitle">
+        <h2 class="h-xl">Front ends &amp; back ends</h2>
+        <p class="dsub">The dining room and the kitchen.</p>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><span>03 / 18</span></span></div></section>
+
+<!-- =====================================================
+     04 · BIG IDEA
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Today's framing. E.g., one page can look interactive while doing all its work in the browser; another may send work to a server or database. -->
+    <div class="kicker r"><b>●</b>Today's big idea</div>
+    <div class="statement">
+        <h2 class="h-l r" style="--d:.1s">How a website <span class="sig">looks</span> and where its work <span class="sig">happens</span> are different questions.</h2>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><span>04 / 18</span></span></div></section>
+
+<!-- =====================================================
+     05 · RESTAURANT ANALOGY
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: The customer only ever sees the dining room, but most of the work happens in the kitchen. -->
+    <div class="kicker r"><b>●</b>A restaurant</div>
+    <div class="frame">
+        <h2 class="h-l title r">Think of a restaurant.</h2>
+        <div class="grid4" style="flex:1;align-items:stretch">
+            <div class="card r" style="--d:.15s"><span class="glyph">▭</span><span class="tag">Dining room</span><h3>Front end</h3><p class="dim">What visitors see and touch: pages, buttons, forms, charts.</p></div>
+            <div class="card r" style="--d:.25s"><span class="glyph">⚙</span><span class="tag">Kitchen</span><h3>Back end</h3><p class="dim">Work you don't see: logic, permissions, calculations, calls to other services.</p></div>
+            <div class="card r" style="--d:.35s"><span class="glyph">▤</span><span class="tag">Pantry</span><h3>Database</h3><p class="dim">Information that must outlast one visit or one running program.</p></div>
+            <div class="card r" style="--d:.45s"><span class="glyph">⇄</span><span class="tag">Order ticket</span><h3>API</h3><p class="dim">An agreed way for one part to ask another for data or an action.</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class="on"></i><span>05 / 18</span></span></div></section>
+
+<!-- =====================================================
+     06 · FRONT END vs BACK END, CONCRETELY
+     ===================================================== -->
+<section class="slide">
+    <div class="kicker r"><b>●</b>Concretely</div>
+    <div class="frame">
+        <h2 class="h-l title r">What each "end" is made of.</h2>
+        <div class="grid2" style="margin-top:auto;margin-bottom:auto">
+            <div class="card r" style="--d:.15s">
+                <span class="tag">Front end · in the browser</span>
+                <h3>HTML, CSS, JavaScript</h3>
+                <p>The three languages a browser can run.</p>
+                <p class="dim" style="margin-top:18px">Frameworks like React are open-source JavaScript libraries for building web-based UIs.</p>
+            </div>
+            <div class="card r" style="--d:.3s">
+                <span class="tag">Back end · on a server</span>
+                <h3>Logic + databases</h3>
+                <p>Python, a database, calls to an LLM, …</p>
+                <p class="dim" style="margin-top:18px">Frameworks like Streamlit are open-source Python libraries for building&nbsp;interactive data dashboards and AI agent workflows without writing separate front-end code.</p>
+            </div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class=""></i><span>06 / 18</span></span></div></section>
+
+<!-- =====================================================
+     07 · TWO SHAPES OF WEBSITE
+     ===================================================== -->
+<section class="slide">
+    <div class="kicker r"><b>●</b>Three shapes</div>
+    <div class="frame">
+        <h2 class="h-m title r">We've largely built Streamlit apps.</h2>
+        <span class="shape-lbl r" style="--d:.1s">Streamlit on localhost <i>m09/people*.py</i></span>
+        <div class="flow shape r" style="--d:.15s">
+            <div class="node card"><h3>Browser</h3><p class="dim">front end</p></div>
+            <div class="arrow">⇄</div>
+            <div class="node card"><h3>Python process</h3><p class="dim">Streamlit · your laptop</p></div>
+            <div class="arrow">⇄</div>
+            <div class="node card"><h3>Data &amp; services</h3><p class="dim">files, Gemini API, …</p></div>
+        </div>
+        <span class="shape-lbl r" style="--d:.25s">Hand-built Python server <i>m03/dog_webapp_rehearsal.py</i></span>
+        <div class="flow shape r" style="--d:.3s">
+            <div class="node card"><h3>Browser</h3><p class="dim">HTML + JS sent by Python</p></div>
+            <div class="arrow">⇄</div>
+            <div class="node card"><h3>http.server</h3><p class="dim">routes you wrote: /fetch, /random</p></div>
+            <div class="arrow">⇄</div>
+            <div class="node card"><h3>thedogapi.com</h3><p class="dim">+ one saved image file</p></div>
+        </div>
+        <span class="shape-lbl r" style="--d:.4s">Static site</span>
+        <div class="flow shape r" style="--d:.45s">
+            <div class="node card" style="flex:1"><h3>Browser</h3><p class="dim">runs the JavaScript</p></div>
+            <div class="arrow">⇄</div>
+            <div class="node card" style="flex:2.1"><h3>HTML · CSS · JS files</h3><p class="dim">still interactive, but no Python process or server of its own</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class="on"></i><span>07 / 18</span></span></div></section>
+
+<!-- =====================================================
+     08 · THIS DECK IS A STATIC SITE
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: This deck is one HTML file with its CSS and JavaScript inline. Serve it with python3 -m http.server --bind 127.0.0.1 8001: a generic file server, no routes we wrote. Or double-click it in Finder: it still works, because the browser does all the work. Demo: press E, edit a line here at 127.0.0.1:8001, then show the Finder copy (file://) unchanged. Same file, different origin, so a different localStorage. Edits never go back to any server; making them visible to everyone would need a back end, which is the shape Kings has. -->
+    <div class="kicker r"><b>●</b>cn20_slides.html · the deck you're watching</div>
+    <div class="frame">
+        <h2 class="h-m title r" style="margin-bottom:40px">This deck is a static site.</h2>
+        <div class="split r" style="--d:.15s">
+            <div class="card">
+                <span class="tag">Browser · does all the work</span>
+                <ul class="files"><li>scales the slides</li><li>draws the waterfalls</li><li>runs the editor</li></ul>
+                <p class="dim">HTML, CSS and JS, all in one file.</p>
+            </div>
+            <div class="api"><span class="arrow">⇄</span><span class="lbl">HTTP GET</span></div>
+            <div class="card">
+                <span class="tag">Server · just hands out files</span>
+                <div class="code" style="padding:16px 28px;margin:8px 0 16px;font-size:26px">python3 -m http.server
+  --bind 127.0.0.1 8001</div>
+                <p class="dim">No routes. Fonts come from Google Fonts: also just files.</p>
+            </div>
+        </div>
+        <div class="grid3 r" style="--d:.35s;margin-top:auto">
+            <div class="card mini"><span class="tag">Two ways to open it</span><h3>Same file, two origins</h3><p class="dim">Double-click in Finder: <code>file://<br></code>Served: <code>http://127.0.0.1:8001</code></p></div>
+            <div class="card mini"><span class="tag">Editing</span><h3>Edits stay in the browser</h3><p class="dim">Saved in localStorage. Edits in one don't touch the other's localStorage.</p></div>
+            <div class="card mini"><span class="tag">The limit</span><h3>Nothing goes back</h3><p class="dim">Cmd+S downloads a copy. Sharing edits with everyone needs a back end.</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><span>08 / 18</span></span></div></section>
+
+<!-- =====================================================
+     09 · KINGS — FRONT END SPLIT FROM THE API
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Same shape as the dog app (a hand-built Python server), but the front end has moved out of the Python file into web/, and the browser talks to Python only through /api/... routes. That is the usual front end + API split. Then ask: web/ looks like a static site, so could it go on GitHub Pages? The page would load, but nothing would answer /api/..., because the game rules and state live in kings.py on the server. To make it static you'd have to rewrite the game logic in game.js. -->
+    <div class="kicker r"><b>●</b>m07/web_kings.py · hand-built shape, cleaner split</div>
+    <div class="frame">
+        <h2 class="h-m title r" style="margin-bottom:40px">Kings moves the front end out of Python.</h2>
+        <div class="split r" style="--d:.15s">
+            <div class="card">
+                <span class="tag">Front end · m07/web/</span>
+                <ul class="files"><li>index.html</li><li>style.css</li><li>game.js</li></ul>
+                <p class="dim">Plain files. Python only hands them out.</p>
+            </div>
+            <div class="api"><span class="arrow">⇄</span><span class="lbl">fetch('/api/…')</span></div>
+            <div class="card">
+                <span class="tag">Back end · web_kings.py + kings.py</span>
+                <ul class="files routes">
+                    <li><b>GET</b>/api/state</li><li><b>GET</b>/api/rules</li>
+                    <li><b>POST</b>/api/new</li><li><b>POST</b>/api/ai</li><li><b>POST</b>/api/action</li>
+                </ul>
+                <p class="dim">Game rules, plus <code>game</code>: one KingsGame in memory.</p>
+            </div>
+        </div>
+        <div class="grid3 r" style="--d:.35s;margin-top:auto">
+            <div class="card mini"><span class="tag">Static site?</span><h3>web/ alone won’t play</h3><p class="dim">On GitHub Pages the page loads, but no one answers <code>/api/…</code>: no deal, no moves.</p></div>
+            <div class="card mini"><span class="tag">Shared state</span><h3>One game for everyone</h3><p class="dim"><code>/api/new</code> resets it for every visitor, and a restart erases it.</p></div>
+            <div class="card mini"><span class="tag">Hosting</span><h3>Localhost only, as written</h3><p class="dim">Listens on 127.0.0.1, picks its own port, opens your browser.</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class="on"></i><span>09 / 18</span></span></div></section>
+
+<!-- =====================================================
+     10 · DIVIDER — PART TWO
+     ===================================================== -->
+<section class="slide divider">
+    <div class="kicker">Part two</div>
+    <div class="num">02</div>
+    <div class="vwf" data-vreqs="200 GET localhost:8501/|!101 WS /_stcore/stream|200 GET my-app.streamlit.app/|200 GET me.github.io/|200 GET my-site.vercel.app/|!200 POST /api/hello|200 GET my-app.lovable.app/|!200 GET my-db.supabase.co/items"><div class="vh"><b>●</b>Network</div><div class="vr"><div class="ln"><b>200</b>GET localhost:8501/</div>
+            <div class="track"><span class="bar" style="left:1%;width:14%;--bd:0.60s"><i class="dns" style="width:11.11111111111111%"></i><i class="con" style="width:33.33333333333333%"></i><i class="wait" style="width:44.44444444444444%"></i><i class="dl" style="width:11.11111111111111%"></i></span></div></div><div class="vr lit"><div class="ln"><b>101</b>WS /_stcore/stream</div>
+            <div class="track"><span class="bar" style="left:5.4%;width:32%;--bd:0.65s"><i class="dns" style="width:9.090909090909092%"></i><i class="con" style="width:18.181818181818183%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:18.181818181818183%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-app.streamlit.app/</div>
+            <div class="track"><span class="bar" style="left:10.8%;width:13%;--bd:0.70s"><i class="dns" style="width:12.5%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:50%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET me.github.io/</div>
+            <div class="track"><span class="bar" style="left:13.2%;width:10%;--bd:0.75s"><i class="dns" style="width:27.27272727272727%"></i><i class="con" style="width:18.181818181818183%"></i><i class="wait" style="width:27.27272727272727%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-site.vercel.app/</div>
+            <div class="track"><span class="bar" style="left:13.6%;width:20%;--bd:0.80s"><i class="dns" style="width:25%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:37.5%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>POST /api/hello</div>
+            <div class="track"><span class="bar" style="left:19%;width:21%;--bd:0.85s"><i class="dns" style="width:20%"></i><i class="con" style="width:10%"></i><i class="wait" style="width:60%"></i><i class="dl" style="width:10%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-app.lovable.app/</div>
+            <div class="track"><span class="bar" style="left:23.4%;width:18%;--bd:0.90s"><i class="dns" style="width:25%"></i><i class="con" style="width:16.666666666666664%"></i><i class="wait" style="width:25%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>GET my-db.supabase.co/items</div>
+            <div class="track"><span class="bar" style="left:27.8%;width:22%;--bd:0.95s"><i class="dns" style="width:23.076923076923077%"></i><i class="con" style="width:15.384615384615385%"></i><i class="wait" style="width:46.15384615384615%"></i><i class="dl" style="width:15.384615384615385%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET localhost:8501/</div>
+            <div class="track"><span class="bar" style="left:31.2%;width:22%;--bd:1.00s"><i class="dns" style="width:33.33333333333333%"></i><i class="con" style="width:11.11111111111111%"></i><i class="wait" style="width:44.44444444444444%"></i><i class="dl" style="width:11.11111111111111%"></i></span></div></div><div class="vr lit"><div class="ln"><b>101</b>WS /_stcore/stream</div>
+            <div class="track"><span class="bar" style="left:30.599999999999998%;width:23%;--bd:1.05s"><i class="dns" style="width:21.428571428571427%"></i><i class="con" style="width:21.428571428571427%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:14.285714285714285%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-app.streamlit.app/</div>
+            <div class="track"><span class="bar" style="left:38%;width:23%;--bd:1.10s"><i class="dns" style="width:23.076923076923077%"></i><i class="con" style="width:15.384615384615385%"></i><i class="wait" style="width:30.76923076923077%"></i><i class="dl" style="width:30.76923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET me.github.io/</div>
+            <div class="track"><span class="bar" style="left:39.4%;width:23%;--bd:1.15s"><i class="dns" style="width:37.5%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:37.5%"></i><i class="dl" style="width:12.5%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-site.vercel.app/</div>
+            <div class="track"><span class="bar" style="left:40.8%;width:15%;--bd:1.20s"><i class="dns" style="width:27.27272727272727%"></i><i class="con" style="width:27.27272727272727%"></i><i class="wait" style="width:18.181818181818183%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>POST /api/hello</div>
+            <div class="track"><span class="bar" style="left:46.199999999999996%;width:21%;--bd:1.25s"><i class="dns" style="width:15.384615384615385%"></i><i class="con" style="width:23.076923076923077%"></i><i class="wait" style="width:46.15384615384615%"></i><i class="dl" style="width:15.384615384615385%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-app.lovable.app/</div>
+            <div class="track"><span class="bar" style="left:51.6%;width:10%;--bd:1.30s"><i class="dns" style="width:25%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:16.666666666666664%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>GET my-db.supabase.co/items</div>
+            <div class="track"><span class="bar" style="left:52%;width:18%;--bd:1.35s"><i class="dns" style="width:8.333333333333332%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:50%"></i><i class="dl" style="width:16.666666666666664%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET localhost:8501/</div>
+            <div class="track"><span class="bar" style="left:55.4%;width:22%;--bd:1.40s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:14.285714285714285%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:28.57142857142857%"></i></span></div></div><div class="vr lit"><div class="ln"><b>101</b>WS /_stcore/stream</div>
+            <div class="track"><span class="bar" style="left:60.8%;width:27%;--bd:1.45s"><i class="dns" style="width:9.090909090909092%"></i><i class="con" style="width:9.090909090909092%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-app.streamlit.app/</div>
+            <div class="track"><span class="bar" style="left:63.199999999999996%;width:14%;--bd:1.50s"><i class="dns" style="width:15.384615384615385%"></i><i class="con" style="width:23.076923076923077%"></i><i class="wait" style="width:30.76923076923077%"></i><i class="dl" style="width:30.76923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET me.github.io/</div>
+            <div class="track"><span class="bar" style="left:64.6%;width:14%;--bd:1.55s"><i class="dns" style="width:25%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:37.5%"></i><i class="dl" style="width:12.5%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET my-site.vercel.app/</div>
+            <div class="track"><span class="bar" style="left:72%;width:10%;--bd:1.60s"><i class="dns" style="width:18.181818181818183%"></i><i class="con" style="width:27.27272727272727%"></i><i class="wait" style="width:27.27272727272727%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr lit"><div class="ln"><b>200</b>POST /api/hello</div>
+            <div class="track"><span class="bar" style="left:72.39999999999999%;width:27.60000000000001%;--bd:1.65s"><i class="dns" style="width:10%"></i><i class="con" style="width:10%"></i><i class="wait" style="width:60%"></i><i class="dl" style="width:20%"></i></span></div></div></div>
+    <div class="dtitle">
+        <h2 class="h-xl">Beyond localhost</h2>
+        <p class="dsub">Making your project available to friends and colleagues.</p>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class="on"></i><i class=""></i><span>10 / 18</span></span></div></section>
+
+<!-- =====================================================
+     11 · LOCALHOST MEANS "THIS COMPUTER"
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: localhost means "this computer" from the point of view of the device making the request. If you type http://localhost:8001 on your laptop, it points to a server on your laptop, not mine. Localhost is great for building and testing, but it makes your own computer the server. Deployment moves the app to a computer that is meant to run it for other people. -->
+    <div class="kicker r"><b>●</b>Where does the Browser request go?</div>
+    <div class="frame">
+        <h2 class="h-m title r"><code>localhost</code> means “this computer”</h2>
+        <p class="note r" style="--d:.08s;margin:0 0 44px">Type <code>http://localhost:8001</code> on your laptop and you reach <em>your</em> laptop, not mine.</p>
+        <span class="shape-lbl r" style="--d:.15s">Localhost <i>building and testing</i></span>
+        <div class="flow shape r" style="--d:.2s">
+            <div class="node card"><h3>Your computer</h3><p class="dim">runs the app</p></div>
+            <div class="arrow">→</div>
+            <div class="node card"><h3>Your browser</h3><p class="dim">points at the same machine: you test it</p></div>
+        </div>
+        <span class="shape-lbl r" style="--d:.35s">Deployment <i>sharing</i></span>
+        <div class="flow shape r" style="--d:.4s">
+            <div class="node card"><h3>A hosted computer</h3><p class="dim">runs the app</p></div>
+            <div class="arrow">→</div>
+            <div class="node card"><h3>Other people’s browsers</h3><p class="dim">reach it through a URL</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class="on"></i><i class="on"></i><span>11 / 18</span></span></div></section>
+
+<!-- =====================================================
+     12 · LIMITS OF LOCALHOST
+     ===================================================== -->
+<section class="slide">
+    <div class="kicker r"><b>●</b>Limits of localhost</div>
+    <div class="frame">
+        <h2 class="h-m title r">Your computer is the server.</h2>
+        <div class="grid3 r" style="--d:.15s">
+            <div class="card mini"><span class="tag">01 · Reach</span><h3>Others can’t open it</h3><p class="dim">Sending the localhost URL won’t work.<br></p></div>
+            <div class="card mini"><span class="tag">02 · Uptime</span><h3>Only while you run it</h3><p class="dim">Close the terminal or sleep the laptop, and it’s gone.</p></div>
+            <div class="card mini"><span class="tag">03 · Resources</span><h3>Your laptop does the work</h3><p class="dim">Its CPU, memory, and network serve every visitor.</p></div>
+        </div>
+        <div class="grid3 r" style="--d:.3s;margin-top:40px">
+            <div class="card mini"><span class="tag">04 · Public use</span><h3>Not ready for strangers</h3><p class="dim">No HTTPS, access controls, monitoring or safeguards against unexpected usage.</p></div>
+            <div class="card mini"><span class="tag">05 · Setup</span><h3>It works on your machine</h3><p class="dim">Your Python, packages, files and secrets. A host needs its own.</p></div>
+            <div class="card mini"><span class="tag">06 · Testing</span><h3>Hosting finds new bugs</h3><p class="dim">Missing files, wrong paths, configuration mistakes.</p></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><span>12 / 18</span></span></div></section>
+
+<!-- =====================================================
+     13 · THE MAP — POINTS ONLY (BUILD STEP 1)
+     ===================================================== -->
+<section class="slide">
+    <div class="kicker r"><b>●</b>The map</div>
+    <div class="frame" style="top:150px">
+        <h2 class="h-m r" style="margin-bottom:40px">Where the work happens × who runs it.</h2>
+        <div class="map r" style="--d:.1s">
+            <span class="axis x0">← in the <b>browser</b></span>
+            <span class="axis x1">on a <b>server</b> →</span>
+            <span class="axis y0"><b>you</b> run it</span>
+            <span class="axis y1">a <b>platform</b> runs it →</span>
+
+            <div class="pin r" style="--d:.3s;left:8%;top:64%"><i></i><span>GitHub Pages<small>static files only</small></span></div>
+            <div class="pin left r" style="--d:.35s;left:90%;top:20%"><i></i><span>Streamlit Community Cloud<small>your Python, their servers</small></span></div>
+            <div class="pin left r" style="--d:.2s;left:90%;top:86%"><i></i><span>Streamlit on localhost<small>your laptop</small></span></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class=""></i><i class="on"></i><span>13 / 18</span></span></div></section>
+
+<!-- =====================================================
+     14 · STOP 1 — STREAMLIT COMMUNITY CLOUD
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Ask: what changed from localhost, and what stayed the same? Answer: mainly where the Python process runs. Deploying = setting up the environment, handling secrets (API keys), and remotely starting the app. -->
+    <div class="kicker r"><b>●</b>Stop 1</div>
+    <div class="versions r"><span class="on">Streamlit Cloud</span><span>Lovable</span><span>Vercel</span></div>
+    <div class="frame">
+        <div class="url r"><span>https://<b>your-app</b>.streamlit.app</span></div>
+        <h2 class="h-l r" style="--d:.05s;margin-bottom:24px">Streamlit Community Cloud</h2>
+        <p class="lede dim r" style="--d:.1s;max-width:1500px">Same app, deployed from your GitHub repo. <span style="color:var(--ink)">The only big change: <span class="sig">where the Python process runs.</span></span></p>
+        <div class="tiers r" style="--d:.25s;margin-top:auto">
+            <div class="tier"><span class="tag">Front end</span><span class="what">Anyone's browser</span><span class="where">anywhere</span></div>
+            <div class="link">⇄</div>
+            <div class="tier"><span class="tag">App process</span><span class="what">Your Python</span><span class="where">Streamlit's servers<br>secrets set in its settings</span></div>
+            <div class="link">⇄</div>
+            <div class="tier"><span class="tag">Data</span><span class="what">Repo files or an outside service</span><span class="where">you choose</span></div>
+        </div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><span>14 / 18</span></span></div></section>
+
+<!-- =====================================================
+     15 · DEMO — LOCALHOST TO COMMUNITY CLOUD
+     ===================================================== -->
+<section class="slide">
+    <div class="versions r"><span class="on">Streamlit Cloud</span><span>Lovable</span><span>Vercel</span></div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:36px">
+        <h2 class="h-l r" style="--d:.1s">Localhost to Community Cloud</h2>
+        <p class="h-m sig r" style="--d:.3s">Demo</p>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><span>15 / 18</span></span></div></section>
+
+<!-- =====================================================
+     16 · OTHER CHOICES — LOVABLE AND VERCEL AT AI FEST
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Streamlit Community Cloud is one choice among many. At AI Fest we saw two others, and they were focused on different things: Lovable starts from an idea, Vercel starts from code you already have. -->
+    <div class="kicker r"><b>●</b>Other Options</div>
+    <div class="versions r"><span class="done">Streamlit Cloud</span><span class="on">Lovable</span><span class="on">Vercel</span></div>
+    <div class="frame">
+        <h2 class="h-l r" style="margin-bottom:20px">There are other choices.</h2>
+        <p class="lede dim r" style="--d:.1s;margin-bottom:32px">At AI Fest we saw two, each focused on something different.</p>
+        <div class="grid2 r" style="--d:.25s">
+            <div class="card">
+                <span class="tag">Lovable</span>
+                <div class="url" style="margin-bottom:26px"><span>https://<b>your-app</b>.lovable.app</span></div>
+                <h3>Starts with an idea</h3>
+                <p class="dim">Describe the app. It generates the project and can publish it.<br><br>You prompt, review, iterate, and publish.</p>
+            </div>
+            <div class="card">
+                <span class="tag">Vercel</span>
+                <div class="url" style="margin-bottom:26px"><span>https://<b>your-site</b>.vercel.app</span></div>
+                <h3>Starts with your code</h3>
+                <p class="dim">Connect a GitHub repo. It builds, deploys, and hosts it.<br><br>You connect code, configure, and publish.</p>
+            </div>
+        </div>
+        <p class="note r" style="--d:.35s;margin-top:40px">The tool that <span class="sig">creates</span> an app and the service that <span class="sig">hosts</span> it are separate roles, even when one product does both.</p>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><span>16 / 18</span></span></div></section>
+
+<!-- =====================================================
+     17 · DIVIDER — PART THREE
+     ===================================================== -->
+<section class="slide divider">
+    <div class="kicker">Part three</div>
+    <div class="num">03</div>
+    <div class="vwf" data-vreqs="200 GET /|200 GET /app.js|!201 POST /api/submit|304 GET /logo.svg|!401 GET /admin|200 GET /api/items|!403 GET /.env|404 GET /wp-login.php"><div class="vh"><b>●</b>Network</div><div class="vr"><div class="ln"><b>200</b>GET /</div>
+            <div class="track"><span class="bar" style="left:0%;width:19%;--bd:0.60s"><i class="dns" style="width:30%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:30%"></i><i class="dl" style="width:20%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:3.4%;width:16%;--bd:0.65s"><i class="dns" style="width:18.181818181818183%"></i><i class="con" style="width:27.27272727272727%"></i><i class="wait" style="width:27.27272727272727%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr lit"><div class="ln"><b>201</b>POST /api/submit</div>
+            <div class="track"><span class="bar" style="left:8.8%;width:32%;--bd:0.70s"><i class="dns" style="width:7.6923076923076925%"></i><i class="con" style="width:23.076923076923077%"></i><i class="wait" style="width:46.15384615384615%"></i><i class="dl" style="width:23.076923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>304</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:11.2%;width:18%;--bd:0.75s"><i class="dns" style="width:22.22222222222222%"></i><i class="con" style="width:22.22222222222222%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:22.22222222222222%"></i></span></div></div><div class="vr lit"><div class="ln"><b>401</b>GET /admin</div>
+            <div class="track"><span class="bar" style="left:17.6%;width:28%;--bd:0.80s"><i class="dns" style="width:9.090909090909092%"></i><i class="con" style="width:9.090909090909092%"></i><i class="wait" style="width:54.54545454545454%"></i><i class="dl" style="width:27.27272727272727%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /api/items</div>
+            <div class="track"><span class="bar" style="left:18%;width:25%;--bd:0.85s"><i class="dns" style="width:8.333333333333332%"></i><i class="con" style="width:25%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr lit"><div class="ln"><b>403</b>GET /.env</div>
+            <div class="track"><span class="bar" style="left:20.4%;width:33%;--bd:0.90s"><i class="dns" style="width:7.142857142857142%"></i><i class="con" style="width:21.428571428571427%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:28.57142857142857%"></i></span></div></div><div class="vr"><div class="ln"><b>404</b>GET /wp-login.php</div>
+            <div class="track"><span class="bar" style="left:27.8%;width:26%;--bd:0.95s"><i class="dns" style="width:30%"></i><i class="con" style="width:10%"></i><i class="wait" style="width:20%"></i><i class="dl" style="width:40%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /</div>
+            <div class="track"><span class="bar" style="left:30.2%;width:10%;--bd:1.00s"><i class="dns" style="width:20%"></i><i class="con" style="width:30%"></i><i class="wait" style="width:30%"></i><i class="dl" style="width:20%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:33.599999999999994%;width:24%;--bd:1.05s"><i class="dns" style="width:12.5%"></i><i class="con" style="width:12.5%"></i><i class="wait" style="width:37.5%"></i><i class="dl" style="width:37.5%"></i></span></div></div><div class="vr lit"><div class="ln"><b>201</b>POST /api/submit</div>
+            <div class="track"><span class="bar" style="left:37%;width:28%;--bd:1.10s"><i class="dns" style="width:16.666666666666664%"></i><i class="con" style="width:8.333333333333332%"></i><i class="wait" style="width:50%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr"><div class="ln"><b>304</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:40.4%;width:26%;--bd:1.15s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:14.285714285714285%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:28.57142857142857%"></i></span></div></div><div class="vr lit"><div class="ln"><b>401</b>GET /admin</div>
+            <div class="track"><span class="bar" style="left:40.8%;width:31%;--bd:1.20s"><i class="dns" style="width:15.384615384615385%"></i><i class="con" style="width:15.384615384615385%"></i><i class="wait" style="width:46.15384615384615%"></i><i class="dl" style="width:23.076923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /api/items</div>
+            <div class="track"><span class="bar" style="left:47.199999999999996%;width:13%;--bd:1.25s"><i class="dns" style="width:33.33333333333333%"></i><i class="con" style="width:11.11111111111111%"></i><i class="wait" style="width:22.22222222222222%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr lit"><div class="ln"><b>403</b>GET /.env</div>
+            <div class="track"><span class="bar" style="left:50.6%;width:28%;--bd:1.30s"><i class="dns" style="width:10%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:60%"></i><i class="dl" style="width:10%"></i></span></div></div><div class="vr"><div class="ln"><b>404</b>GET /wp-login.php</div>
+            <div class="track"><span class="bar" style="left:54%;width:20%;--bd:1.35s"><i class="dns" style="width:14.285714285714285%"></i><i class="con" style="width:28.57142857142857%"></i><i class="wait" style="width:42.857142857142854%"></i><i class="dl" style="width:14.285714285714285%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /</div>
+            <div class="track"><span class="bar" style="left:54.4%;width:12%;--bd:1.40s"><i class="dns" style="width:16.666666666666664%"></i><i class="con" style="width:16.666666666666664%"></i><i class="wait" style="width:33.33333333333333%"></i><i class="dl" style="width:33.33333333333333%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /app.js</div>
+            <div class="track"><span class="bar" style="left:59.8%;width:10%;--bd:1.45s"><i class="dns" style="width:27.27272727272727%"></i><i class="con" style="width:27.27272727272727%"></i><i class="wait" style="width:27.27272727272727%"></i><i class="dl" style="width:18.181818181818183%"></i></span></div></div><div class="vr lit"><div class="ln"><b>201</b>POST /api/submit</div>
+            <div class="track"><span class="bar" style="left:62.199999999999996%;width:19%;--bd:1.50s"><i class="dns" style="width:8.333333333333332%"></i><i class="con" style="width:16.666666666666664%"></i><i class="wait" style="width:50%"></i><i class="dl" style="width:25%"></i></span></div></div><div class="vr"><div class="ln"><b>304</b>GET /logo.svg</div>
+            <div class="track"><span class="bar" style="left:65.6%;width:17%;--bd:1.55s"><i class="dns" style="width:30%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:30%"></i><i class="dl" style="width:20%"></i></span></div></div><div class="vr lit"><div class="ln"><b>401</b>GET /admin</div>
+            <div class="track"><span class="bar" style="left:72%;width:26%;--bd:1.60s"><i class="dns" style="width:7.6923076923076925%"></i><i class="con" style="width:23.076923076923077%"></i><i class="wait" style="width:46.15384615384615%"></i><i class="dl" style="width:23.076923076923077%"></i></span></div></div><div class="vr"><div class="ln"><b>200</b>GET /api/items</div>
+            <div class="track"><span class="bar" style="left:73.39999999999999%;width:25%;--bd:1.65s"><i class="dns" style="width:20%"></i><i class="con" style="width:20%"></i><i class="wait" style="width:30%"></i><i class="dl" style="width:30%"></i></span></div></div></div>
+    <div class="dtitle">
+        <h2 class="h-xl">Going public</h2>
+        <p class="dsub">Think about what to protect and who should get access.</p>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><span>17 / 18</span></span></div></section>
+
+
+<!-- =====================================================
+     18 · SAFETY
+     ===================================================== -->
+<section class="slide">
+    <!-- SPEAKER: Next-level topics they could pursue once something is live: storing data, logins/credentials, and privacy. Each of these needs a back end. -->
+    <div class="kicker r"><b>●</b>Before you click publish</div>
+    <div class="frame">
+        <h2 class="h-l title r">Public URL = <span class="sig">public audience</span></h2>
+        <ol class="nlist">
+            <li class="r" style="--d:.1s;padding:26px 0"><span class="n">01</span><span class="t">No API keys or passwords in browser-side code.<small>Anyone can open View Source. That’s why <code>dog_webapp_rehearsal.py</code> calls thedogapi.com from Python, not from the browser.</small></span></li>
+            <li class="r" style="--d:.2s;padding:26px 0"><span class="n">02</span><span class="t">Don't store sensitive data in the clear.<br><span style="color: rgb(141, 135, 122); font-size: 30px; letter-spacing: normal;">Encrypt it, or better yet, don't store it at all.</span></span></li>
+            <li class="r" style="--d:.3s;padding:26px 0"><span class="n">03</span><span class="t">A hard-to-guess link is not access control.</span></li>
+        </ol>
+        <div class="r" style="--d:.5s;margin-top:auto"><span class="mono dim" style="font-size:24px;letter-spacing:.1em;margin-right:18px">NEXT-LEVEL TOPICS →</span><span class="chip on">storing data</span><span class="chip on">logins</span><span class="chip on">privacy</span></div>
+    </div>
+<div class="foot"><span>CS 1066 · CN20</span><span class="bits"><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><span>18 / 18</span></span></div></section>
+
+
+</main>
+</div>
+
+<!-- Presentation chrome (outside the stage) -->
+<div class="progress" id="progress" style="width: 100%;"></div>
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle">Edit</button>
+
+<script>
+/* ===========================================
+   GENERATORS — network waterfalls
+   Every generator clears its container first, so a saved
+   (edited) copy of this file re-renders cleanly.
+   =========================================== */
+
+// Horizontal waterfall. data-reqs: rows separated by ";", each row is
+//   [!]METHOD name | status | type | start,dns,connect,wait,download   (times in ms)
+// A leading "!" highlights the row. data-total = ms shown across the track.
+document.querySelectorAll('.wf[data-reqs]').forEach(w => {
+    const total = +(w.dataset.total || 600);
+    const pct = ms => (ms / total * 100) + '%';
+    let html = `<div class="hd"><span>Name</span><span>Status</span><span>Type</span>
+        <span class="lg"><span style="--c:#5c574d">DNS</span><span style="--c:var(--tape-edge)">Connect</span><span style="--c:var(--sig)">Server working</span><span style="--c:var(--tape)">Download</span></span></div>`;
+    w.dataset.reqs.split(';').map(r => r.trim()).filter(Boolean).forEach((r, i) => {
+        let [name, status, type, t] = r.split('|').map(x => x.trim());
+        const lit = name.startsWith('!'); if (lit) name = name.slice(1);
+        const [method, ...rest] = name.split(' ');
+        const [start, dns, con, wait, dl] = t.split(',').map(Number);
+        const seg = (cls, ms) => ms ? `<i class="${cls}" style="width:${ms / (dns + con + wait + dl) * 100}%"></i>` : '';
+        html += `<div class="row${lit ? ' lit' : ''}"><span class="nm"><b>${method}</b>${rest.join(' ')}</span><span class="st">${status}</span><span class="ty">${type}</span>
+            <span class="track"><span class="bar" style="left:${pct(start)};width:${pct(dns + con + wait + dl)};--bd:${(.5 + i * .18).toFixed(2)}s">${seg('dns', dns)}${seg('con', con)}${seg('wait', wait)}${seg('dl', dl)}</span></span></div>`;
+    });
+    w.innerHTML = html;
+});
+
+// Vertical waterfall for divider slides. data-vreqs: "|"-separated "STATUS METHOD path"
+// entries (leading "!" highlights). Entries repeat to fill the strip; each bar starts a
+// little later than the one above it, giving the familiar diagonal cascade.
+document.querySelectorAll('.vwf[data-vreqs]').forEach(v => {
+    const reqs = v.dataset.vreqs.split('|').map(x => x.trim()).filter(Boolean);
+    const hash = str => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+    let html = `<div class="vh"><b>●</b>Network</div>`;
+    for (let i = 0; i < 22; i++) {
+        let r = reqs[i % reqs.length];
+        const lit = r.startsWith('!'); if (lit) r = r.slice(1);
+        const [status, method, ...path] = r.split(' ');
+        const h = hash(r + i);
+        const start = Math.min(i * 3.4 + (h % 5), 78);
+        const width = Math.min(10 + (h % 17) + (lit ? 8 : 0), 100 - start);
+        const parts = [1 + h % 3, 1 + (h >>> 3) % 3, lit ? 6 : 2 + (h >>> 5) % 3, 1 + (h >>> 7) % 4];
+        const sum = parts.reduce((x, y) => x + y);
+        const seg = parts.map((n, k) => `<i class="${['dns', 'con', 'wait', 'dl'][k]}" style="width:${n / sum * 100}%"></i>`).join('');
+        html += `<div class="vr${lit ? ' lit' : ''}"><div class="ln"><b>${status}</b>${method} ${path.join(' ')}</div>
+            <div class="track"><span class="bar" style="left:${start}%;width:${width}%;--bd:${(.6 + i * .05).toFixed(2)}s">${seg}</span></div></div>`;
+    }
+    v.innerHTML = html;
+});
+
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = [...document.querySelectorAll('.slide')];
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('progress');
+        this.current = 0;
+        this.addFooters();
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupWheelNav();
+        this.setupTouchNav();
+        const fromHash = parseInt(location.hash.slice(1), 10);
+        this.show(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+        window.addEventListener('hashchange', () => {
+            const n = parseInt(location.hash.slice(1), 10);
+            if (Number.isFinite(n) && n - 1 !== this.current) this.show(n - 1);
+        });
+    }
+
+    // Footer on each slide: deck label + slide number as 8 punched bits
+    addFooters() {
+        const total = this.slides.length;
+        this.slides.forEach((s, i) => {
+            s.querySelectorAll('.foot').forEach(f => f.remove());
+            if (s.hasAttribute('data-nofoot')) return;
+            const f = document.createElement('div'); f.className = 'foot';
+            const bits = (i + 1).toString(2).padStart(8, '0').split('').map(b => `<i class="${b === '1' ? 'on' : ''}"></i>`).join('');
+            f.innerHTML = `<span>CS 1066 · CN20</span><span class="bits">${bits}<span>${String(i + 1).padStart(2, '0')} / ${total}</span></span>`;
+            s.appendChild(f);
+        });
+    }
+
+    setupStageScale() {
+        const scale = () => {
+            const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth - 1920 * k) / 2;
+            const y = (window.innerHeight - 1080 * k) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    setupKeyboardNav() {
+        document.addEventListener('keydown', e => {
+            if (document.body.classList.contains('editing')) return;
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); this.next(); }
+            else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); this.prev(); }
+            else if (e.key === 'Home') this.show(0);
+            else if (e.key === 'End') this.show(this.slides.length - 1);
+            else if ((e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey) presenter.open();
+        });
+    }
+
+    setupWheelNav() {
+        let lock = false;
+        window.addEventListener('wheel', e => {
+            if (document.body.classList.contains('editing') || lock || Math.abs(e.deltaY) < 30) return;
+            lock = true; setTimeout(() => lock = false, 700);
+            e.deltaY > 0 ? this.next() : this.prev();
+        }, { passive: true });
+    }
+
+    setupTouchNav() {
+        let x0 = null, y0 = null;
+        window.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+        window.addEventListener('touchend', e => {
+            if (x0 === null || document.body.classList.contains('editing')) return;
+            const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+            else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) this.next(); // tap advances
+            x0 = null;
+        });
+    }
+
+    next() { this.show(this.current + 1); }
+    prev() { this.show(this.current - 1); }
+
+    show(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, k) => {
+            const on = k === this.current;
+            s.classList.toggle('active', on);
+            if (!on) s.classList.remove('visible');
+        });
+        // Re-add .visible on the next frame so entrance animations replay
+        requestAnimationFrame(() => requestAnimationFrame(() => this.slides[this.current].classList.add('visible')));
+        this.progress.style.width = ((this.current + 1) / this.slides.length * 100) + '%';
+        history.replaceState(null, '', '#' + (this.current + 1));
+        if (typeof presenter !== 'undefined') presenter.update();
+    }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   PRESENTER WINDOW — P key
+   Opens a second window with the current slide's speaker notes (the
+   <!-- SPEAKER: ... --> comments), a live preview of the next slide, and a
+   timer. Keep it on your laptop while the deck is on the projector. Arrow
+   keys in either window move both; the presenter follows every slide change.
+   =========================================== */
+var presenter = {  // var, not const: deck.show() checks for it before this line runs
+    win: null,
+    started: 0,
+    // Speaker notes live in HTML comments, so read them from the DOM.
+    note(slide) {
+        const w = document.createTreeWalker(slide, NodeFilter.SHOW_COMMENT);
+        const out = [];
+        while (w.nextNode()) {
+            const t = w.currentNode.nodeValue.trim();
+            if (t.startsWith('SPEAKER:')) out.push(t.slice(8).trim());
+        }
+        return out.join('\n\n');
+    },
+    title(slide) {
+        const h = slide && slide.querySelector('h1, h2');
+        return h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+    },
+    open() {
+        if (this.win && !this.win.closed) { this.win.focus(); return; }
+        this.win = window.open('', 'cn20-presenter', 'width=1200,height=760');
+        if (!this.win) { alert('The presenter window was blocked. Allow pop-ups for this page and press P again.'); return; }
+        const d = this.win.document;
+        d.open();
+        d.write(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Presenter · CN20</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#151412; --panel:#1f1d1a; --line:#36322c; --ink:#efe4c8; --dim:#958d7d; --sig:#ff6a1a; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; }
+  body { background:var(--bg); color:var(--ink); font:400 18px/1.5 'Bricolage Grotesque', sans-serif;
+         display:grid; grid-template-rows:auto 1fr; padding:22px 26px; gap:18px; overflow:hidden; }
+  header { display:flex; align-items:center; gap:26px; font:500 15px 'IBM Plex Mono', monospace;
+           letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
+  header b { color:var(--sig); font-weight:500; }
+  #count { color:var(--ink); font-size:22px; letter-spacing:.04em; }
+  #timer { margin-left:auto; color:var(--ink); font-size:26px; letter-spacing:.04em; cursor:pointer; }
+  #clock { font-size:18px; }
+  main { display:grid; grid-template-columns:1.25fr 1fr; gap:26px; min-height:0; }
+  .notes { background:var(--panel); border:1px solid var(--line); border-left:5px solid var(--sig);
+           border-radius:8px; padding:26px 30px; overflow:auto; min-height:0; }
+  .lbl { font:500 13px 'IBM Plex Mono', monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--sig); margin-bottom:10px; }
+  #title { font-weight:700; font-size:30px; line-height:1.15; margin-bottom:18px; }
+  #note { font-size:24px; line-height:1.5; white-space:pre-wrap; }
+  #note.empty { color:var(--dim); font-style:italic; }
+  aside { display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .frame { aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; }
+  .frame iframe { width:100%; height:100%; border:0; pointer-events:none; }
+  #nextTitle { color:var(--dim); font-size:18px; }
+  .keys { margin-top:auto; color:var(--dim); font:400 13px 'IBM Plex Mono', monospace; line-height:1.7; }
+  .end { display:flex; align-items:center; justify-content:center; height:100%; color:var(--dim); font:500 16px 'IBM Plex Mono', monospace; letter-spacing:.12em; text-transform:uppercase; }
+</style></head><body>
+<header><span><b>●</b> CS 1066 · CN20 · Presenter</span><span id="count"></span><span id="clock"></span><span id="timer" title="Click to restart the timer">00:00</span></header>
+<main>
+  <section class="notes"><div class="lbl">Speaker notes</div><div id="title"></div><div id="note"></div></section>
+  <aside>
+    <div class="lbl">Next slide</div>
+    <div class="frame" id="nextFrame"><iframe id="next" title="Next slide preview" tabindex="-1"></iframe></div>
+    <div id="nextTitle"></div>
+    <div class="keys">← → / Space · move both windows<br>Click the timer · restart it<br>Close this window anytime</div>
+  </aside>
+</main></body></html>`);
+        d.close();
+        this.started = Date.now();
+        // Keys in the presenter window drive the deck.
+        d.addEventListener('keydown', e => {
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); deck.next(); }
+            else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); deck.prev(); }
+            else if (e.key === 'Home') deck.show(0);
+            else if (e.key === 'End') deck.show(deck.slides.length - 1);
+        });
+        d.getElementById('timer').addEventListener('click', () => { this.started = Date.now(); this.tick(); });
+        clearInterval(this.timerId);
+        this.timerId = setInterval(() => this.tick(), 1000);
+        this.nextLoaded = false;
+        this.update();
+        this.tick();
+    },
+    tick() {
+        if (!this.win || this.win.closed) { clearInterval(this.timerId); return; }
+        const s = Math.floor((Date.now() - this.started) / 1000);
+        const d = this.win.document;
+        d.getElementById('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        d.getElementById('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    },
+    update() {
+        if (!this.win || this.win.closed) return;
+        const d = this.win.document, i = deck.current, total = deck.slides.length;
+        const slide = deck.slides[i], next = deck.slides[i + 1];
+        d.getElementById('count').textContent = String(i + 1).padStart(2, '0') + ' / ' + total;
+        d.getElementById('title').textContent = this.title(slide) || 'Slide ' + (i + 1);
+        const note = this.note(slide), el = d.getElementById('note');
+        el.textContent = note || 'No speaker notes for this slide.';
+        el.classList.toggle('empty', !note);
+        d.querySelector('.notes').scrollTop = 0;
+        // Next-slide preview: the deck itself in an iframe, moved by its #hash.
+        const frame = d.getElementById('nextFrame');
+        if (!next) {
+            frame.innerHTML = '<div class="end">End of deck</div>';
+            this.nextLoaded = false;
+        } else {
+            let iframe = d.getElementById('next');
+            if (!iframe) {
+                frame.innerHTML = '<iframe id="next" title="Next slide preview" tabindex="-1"></iframe>';
+                iframe = d.getElementById('next');
+                this.nextLoaded = false;
+            }
+            const url = location.href.split('#')[0].split('?')[0] + '?preview#' + (i + 2);
+            if (!this.nextLoaded) { iframe.src = url; this.nextLoaded = true; }
+            else iframe.contentWindow.location.hash = '#' + (i + 2);
+        }
+        d.getElementById('nextTitle').textContent = next ? this.title(next) : '';
+    }
+};
+window.addEventListener('beforeunload', () => { if (presenter.win && !presenter.win.closed) presenter.win.close(); });
+
+/* ===========================================
+   INLINE EDITING — E key / top-left hotzone
+   Edits autosave to localStorage; Ctrl/Cmd+S downloads a copy.
+   =========================================== */
+const editor = {
+    isActive: false,
+    key: 'cn20-slides-edits-v1',  // edits keyed by each element's original HTML, not its position
+    orig: null,
+    targets: () => [...document.querySelectorAll('.slide h1, .slide h2, .slide h3, .slide p, .slide .t, .slide .tag, .slide .kicker, .slide .code, '
+        // cn20 components (waterfalls are generated by JS, so they stay read-only)
+        + '.slide blockquote, .slide .url span, .slide .what, .slide .where, .slide .pin > span, .slide .band, .slide .axis, .slide .versions span, .slide .chip, .slide .shape-lbl, .slide .files li, .slide .api .lbl')],
+    restore() {
+        try {
+            this.orig = this.targets().map(el => el.innerHTML);
+            const saved = JSON.parse(localStorage.getItem(this.key) || 'null');
+            if (!saved) return;
+            this.targets().forEach((el, i) => { if (saved[this.orig[i]] != null) el.innerHTML = saved[this.orig[i]]; });
+        } catch (e) { /* storage unavailable: ignore */ }
+    },
+    save() {
+        // Store only changed elements, keyed by their original HTML, so adding or
+        // deleting slides in the file never shifts saved edits onto the wrong text.
+        const edits = {};
+        this.targets().forEach((el, i) => { if (this.orig && el.innerHTML !== this.orig[i]) edits[this.orig[i]] = el.innerHTML; });
+        try { localStorage.setItem(this.key, JSON.stringify(edits)); } catch (e) {}
+    },
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        document.getElementById('editToggle').textContent = this.isActive ? 'Editing · E to exit' : 'Edit';
+        this.targets().forEach(el => {
+            if (this.isActive) el.setAttribute('contenteditable', 'true'); else el.removeAttribute('contenteditable');
+        });
+        if (!this.isActive) this.save();
+    },
+    download() {
+        const wasActive = this.isActive;
+        if (wasActive) this.toggleEditMode();
+        document.querySelectorAll('.slide').forEach(s => s.classList.remove('active', 'visible'));
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        deck.show(deck.current);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = 'cn20_slides.html'; a.click();
+        if (wasActive) this.toggleEditMode();
+    }
+};
+editor.restore();
+document.addEventListener('input', () => { if (editor.isActive) editor.save(); });
+
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.getElementById('editHotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', e => {
+    const inText = e.target.getAttribute && e.target.getAttribute('contenteditable');
+    if ((e.key === 'e' || e.key === 'E') && !inText && !e.metaKey && !e.ctrlKey) { editor.toggleEditMode(); }
+    if (e.key === 'Escape' && editor.isActive) { editor.toggleEditMode(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); editor.download(); }
+});
+
+</script>
+
+</body></html>
